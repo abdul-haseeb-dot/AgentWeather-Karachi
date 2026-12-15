@@ -1,0 +1,97 @@
+# AgentWeather - central configuration
+
+project:
+  name: agentweather-karachi
+  hopsworks_project_env: HOPSWORKS_PROJECT   # actual name comes from the environment
+
+location:
+  city: Karachi
+  site: IBA Karachi Main Campus
+  country: Pakistan
+  latitude: 24.9411
+  longitude: 67.1136
+  aqicn_station: geo
+
+time:
+  storage_timezone: UTC         # everything stored in UTC, floored to the hour
+  display_timezone: Asia/Karachi
+
+forecast:
+  horizon_hours: 24             # main target: value at t+24h
+  extra_horizons: []            # stretch goal, e.g. [6, 12, 18]
+
+# The 8 target columns (6 metrics, 2 of which have two numbers)
+targets:
+  aqi: { column: target_aqi, type: regression, min: 0, max: 500 }
+  temperature: { column: target_temperature_c, type: regression }
+  precipitation_mm: { column: target_precipitation_mm, type: regression, min: 0 }
+  rain_probability: { column: target_rain_flag, type: classification, rain_threshold_mm: 0.1 }
+  humidity: { column: target_humidity_pct, type: regression, min: 0, max: 100 }
+  uv_index: { column: target_uv_index, type: regression, min: 0 }
+  wind_speed: { column: target_wind_speed_ms, type: regression, min: 0 }
+  wind_direction: { column: target_wind_direction_deg, type: circular }  # modelled as sin/cos
+
+features:
+  lags_hours: [1, 3, 6, 24]
+  rolling_windows_hours: [3, 6, 24]
+  cyclic: [hour, month, wind_direction]
+  sequence_length_hours: 24     # LSTM input window (try 48 later)
+
+imputation:
+  interpolate_max_gap_hours: 3
+  ffill_max_gap_hours: 6
+  never_impute_target: true
+  add_is_imputed_flag: true
+
+hopsworks:
+  feature_groups:
+    raw_observations:   { name: raw_observations,   version: 1, primary_key: [city, timestamp], event_time: timestamp }
+    features:           { name: weather_features,   version: 1, primary_key: [city, timestamp], event_time: timestamp }
+    forecast_ledger:    { name: forecast_ledger,    version: 1, primary_key: [city, made_at, for_time, metric], event_time: for_time }
+    agent_call_log:     { name: agent_call_log,     version: 1, primary_key: [call_id], event_time: called_at }
+    failure_log:        { name: failure_log,        version: 1, primary_key: [failure_id], event_time: failed_at }
+    drift_log:          { name: drift_log,          version: 1, primary_key: [drift_id], event_time: detected_at }
+  feature_view:
+    name: weather_training_view
+    version: 1
+  model_name_prefix: agentweather      # e.g. agentweather_aqi
+
+training:
+  split: { train: 0.70, validation: 0.15, test: 0.15 }   # time-ordered, never shuffled
+  cv_splits: 5                                            # TimeSeriesSplit for tuning
+  families:
+    statistical: sarimax          # or prophet
+    classical: [ridge, random_forest]
+    deep: lstm
+  baseline: same_hour_yesterday
+  metrics: [rmse, mae, r2]
+  promote_only_if_better: true
+
+drift:
+  data:
+    window_days: 7
+    psi_watch: 0.10
+    psi_drift: 0.25
+    min_features_drifting: 3      # trigger when this many important features exceed psi_drift
+  model:
+    error_ratio_threshold: 1.5    # recent RMSE / validation RMSE
+    sustained_days: 3
+  cooldown_hours: 24
+  max_triggered_runs_per_day: 1
+
+llm:
+  primary_provider: groq
+  primary_model: llama-3.3-70b-versatile    # confirm current model names in the Groq console
+  fallback_model: llama-3.1-8b-instant      # level 2 of the fallback ladder
+  timeout_seconds: 20
+  max_retries: 3
+  backoff_seconds: [2, 4, 8]
+  templates_fallback: true
+
+schedules:                       # GitHub Actions cron is evaluated in UTC
+  hourly_pipeline: "0 * * * *"
+  daily_training: "30 2 * * *"
+
+github:
+  repo_env: GITHUB_REPO
+  training_workflow_file: daily_training.yml
