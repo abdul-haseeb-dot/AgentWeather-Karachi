@@ -1,0 +1,12 @@
+pandas
+numpy
+pyarrow
+requests
+python-dotenv
+pyyaml
+tenacity
+hopsworks
+scipy
+langgraph
+langchain-core
+groq
