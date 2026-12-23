@@ -5,7 +5,8 @@ requests
 python-dotenv
 pyyaml
 tenacity
-hopsworks
+hopsworks[python]==5.2.*
+deltalake
 scipy
 langgraph
 langchain-core

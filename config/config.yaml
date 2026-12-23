@@ -45,7 +45,7 @@ imputation:
 
 hopsworks:
   feature_groups:
-    raw_observations:   { name: raw_observations,   version: 1, primary_key: [city, timestamp], event_time: timestamp }
+    raw_observations:   { name: raw_observations,   version: 2, primary_key: [city, timestamp], event_time: timestamp }
     features:           { name: weather_features,   version: 1, primary_key: [city, timestamp], event_time: timestamp }
     forecast_ledger:    { name: forecast_ledger,    version: 1, primary_key: [city, made_at, for_time, metric], event_time: for_time }
     agent_call_log:     { name: agent_call_log,     version: 1, primary_key: [call_id], event_time: called_at }
