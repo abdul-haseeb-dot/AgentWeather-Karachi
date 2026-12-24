@@ -51,6 +51,7 @@ hopsworks:
     agent_call_log:     { name: agent_call_log,     version: 1, primary_key: [call_id], event_time: called_at }
     failure_log:        { name: failure_log,        version: 1, primary_key: [failure_id], event_time: failed_at }
     drift_log:          { name: drift_log,          version: 1, primary_key: [drift_id], event_time: detected_at }
+    history: { name: openmeteo_observations, version: 1, primary_key: [city, timestamp], event_time: timestamp }
   feature_view:
     name: weather_training_view
     version: 1
